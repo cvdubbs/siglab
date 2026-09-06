@@ -45,6 +45,16 @@ def test_apply_schema_creates_tables(conn: sqlite3.Connection):
     assert {"bars", "ingest_log"} <= tables
 
 
+def test_bars_readable_view_converts_ts_to_utc_datetime(conn: sqlite3.Connection):
+    upsert_bars(conn, [make_bar(1_700_000_000)])  # 2023-11-14 22:13:20 UTC
+
+    row = conn.execute(
+        "SELECT ts, ts_utc FROM bars_readable WHERE symbol = 'ES=F'"
+    ).fetchone()
+
+    assert row == (1_700_000_000, "2023-11-14 22:13:20")
+
+
 def test_upsert_bars_inserts_rows(conn: sqlite3.Connection):
     bars = [make_bar(ts) for ts in (1_700_000_000, 1_700_000_300, 1_700_000_600)]
     written = upsert_bars(conn, bars)

@@ -14,6 +14,7 @@ from fsl.features.context import (
     merge_asof_daily,
     minutes_since_midnight_et,
     minutes_since_rth_open,
+    next_rth_open,
     session_features,
 )
 
@@ -144,3 +145,31 @@ def test_merge_asof_daily_does_not_leak_same_day_close():
 
     assert result.iloc[0] == pytest.approx(10.0)  # day0's close, NOT day1's own 999
     assert result.iloc[0] != pytest.approx(999.0)
+
+
+def et_timestamp(year: int, month: int, day: int, hour: int, minute: int) -> pd.Timestamp:
+    return pd.Timestamp(datetime(year, month, day, hour, minute, tzinfo=ET))
+
+
+def test_next_rth_open_same_day_before_open():
+    after = et_timestamp(2026, 8, 24, 6, 0)  # Monday 6am ET, before 9:30 open
+    result = next_rth_open(after)
+    assert result == et_timestamp(2026, 8, 24, 9, 30)
+
+
+def test_next_rth_open_rolls_to_next_day_after_open():
+    after = et_timestamp(2026, 8, 24, 9, 30)  # exactly at Monday's open
+    result = next_rth_open(after)
+    assert result == et_timestamp(2026, 8, 25, 9, 30)
+
+
+def test_next_rth_open_rolls_over_weekend():
+    after = et_timestamp(2026, 8, 21, 16, 0)  # Friday 4pm ET
+    result = next_rth_open(after)
+    assert result == et_timestamp(2026, 8, 24, 9, 30)  # skips Sat/Sun to Monday
+
+
+def test_next_rth_open_converts_from_utc():
+    after = pd.Timestamp("2026-08-24 12:00:00", tz="UTC")  # 8am ET, before open
+    result = next_rth_open(after)
+    assert result == et_timestamp(2026, 8, 24, 9, 30)

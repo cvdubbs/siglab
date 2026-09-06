@@ -54,6 +54,20 @@ def is_rth(df: pd.DataFrame) -> pd.Series:
     return pd.Series(in_session & weekday, index=df.index, name="is_rth")
 
 
+def next_rth_open(after: pd.Timestamp) -> pd.Timestamp:
+    """The next RTH open (9:30 ET) strictly after `after`, skipping weekends.
+
+    Does not account for exchange holidays. `after` must be tz-aware; it is
+    converted to ET before comparison.
+    """
+    et = after.tz_convert(ET_ZONE)
+    open_today = et.normalize() + pd.Timedelta(minutes=RTH_OPEN_MINUTES)
+    candidate = open_today if et < open_today else open_today + pd.Timedelta(days=1)
+    while candidate.dayofweek >= 5:  # Saturday=5, Sunday=6
+        candidate += pd.Timedelta(days=1)
+    return candidate
+
+
 def session_features(df: pd.DataFrame) -> pd.DataFrame:
     """Bundle the standard session/time-of-day features into one frame."""
     return pd.DataFrame(

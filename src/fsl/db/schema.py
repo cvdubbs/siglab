@@ -46,6 +46,24 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
         FOREIGN KEY (symbol, ts, source) REFERENCES bars (symbol, ts, source)
     )
     """,
+    # Read-only convenience view for ad hoc exploration (sqlite3 CLI, notebooks).
+    # `ts` itself stays UTC epoch seconds in the base table per the no-mutation /
+    # ET-at-display-layer-only rule; this view never adds a stored column.
+    """
+    CREATE VIEW IF NOT EXISTS bars_readable AS
+    SELECT
+        symbol,
+        ts,
+        strftime('%Y-%m-%d %H:%M:%S', ts, 'unixepoch') AS ts_utc,
+        open,
+        high,
+        low,
+        close,
+        volume,
+        source,
+        strftime('%Y-%m-%d %H:%M:%S', ingested_at, 'unixepoch') AS ingested_at_utc
+    FROM bars
+    """,
 )
 
 

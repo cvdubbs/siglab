@@ -31,6 +31,18 @@ def bars_to_frame(bars: Iterable[Bar]) -> pd.DataFrame:
     )
 
 
+def restrict_to_recent(df: pd.DataFrame, lookback_days: float) -> pd.DataFrame:
+    """Keep only bars within `lookback_days` of the frame's own last timestamp.
+
+    Useful for fitting a model on data close to a forecast target rather than
+    the full history, without needing to know "now" from outside the frame.
+    """
+    if df.empty:
+        return df
+    cutoff = df.index[-1] - int(lookback_days * 86400)
+    return df[df.index >= cutoff]
+
+
 def log_return(df: pd.DataFrame, periods: int = 1) -> pd.Series:
     """log(close_t / close_{t-periods}). First `periods` rows are NaN."""
     return np.log(df["close"] / df["close"].shift(periods)).rename("log_return")

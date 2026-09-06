@@ -10,6 +10,7 @@ from fsl.features.price import (
     gap,
     log_return,
     pct_return,
+    restrict_to_recent,
     rolling_vwap,
     true_range,
     vwap_distance,
@@ -119,3 +120,43 @@ def test_features_do_not_use_future_bars():
         b = fn(df_b)
         assert a.iloc[0] == b.iloc[0] or (a.iloc[0] != a.iloc[0] and b.iloc[0] != b.iloc[0])
         assert a.iloc[1] == pytest.approx(b.iloc[1])
+
+
+def make_daily_frame(n_days: int) -> pd.DataFrame:
+    day = 86400
+    closes = [100.0 + i for i in range(n_days)]
+    return pd.DataFrame(
+        {
+            "open": closes,
+            "high": [c + 1 for c in closes],
+            "low": [c - 1 for c in closes],
+            "close": closes,
+            "volume": [10.0] * n_days,
+        },
+        index=pd.Index([i * day for i in range(n_days)], name="ts"),
+    )
+
+
+def test_restrict_to_recent_hand_computed():
+    df = make_daily_frame(10)  # ts = 0, 1d, 2d, ..., 9d
+    result = restrict_to_recent(df, lookback_days=3)
+    # cutoff = last ts (9d) - 3d = 6d -> keep ts in {6d, 7d, 8d, 9d}
+    assert list(result.index) == [6 * 86400, 7 * 86400, 8 * 86400, 9 * 86400]
+
+
+def test_restrict_to_recent_zero_lookback_keeps_only_last_ts_bucket():
+    df = make_daily_frame(5)
+    result = restrict_to_recent(df, lookback_days=0)
+    assert list(result.index) == [4 * 86400]  # only ts == last ts qualifies
+
+
+def test_restrict_to_recent_lookback_exceeding_full_range_keeps_everything():
+    df = make_daily_frame(5)
+    result = restrict_to_recent(df, lookback_days=100)
+    assert len(result) == len(df)
+
+
+def test_restrict_to_recent_empty_frame_returns_empty():
+    df = make_daily_frame(0)
+    result = restrict_to_recent(df, lookback_days=5)
+    assert result.empty
